@@ -276,6 +276,8 @@
     <button onclick="showSection('uc-lime', this)" style="border-color:#f59e0b">LIME</button>
     <button onclick="showSection('uc-perm-pdp', this)" style="border-color:#f59e0b">Perm/PDP</button>
     <button onclick="showSection('uc-comp', this)" style="border-color:#f59e0b">比較</button>
+    <button onclick="showSection('uc-waveform', this)" style="border-color:#f59e0b">需要/再エネ波形</button>
+    <button onclick="showSection('uc-genstats', this)" style="border-color:#f59e0b">発電機統計</button>
   </div>
   <div class="nav-group" style="background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3);">
     <span class="nav-group-label" style="color:#10b981;">[AGC]</span>
@@ -284,6 +286,9 @@
     <button onclick="showSection('agc-lime', this)" style="border-color:#10b981">LIME</button>
     <button onclick="showSection('agc-perm-pdp', this)" style="border-color:#10b981">Perm/PDP</button>
     <button onclick="showSection('agc-comp', this)" style="border-color:#10b981">比較</button>
+    <button onclick="showSection('agc-pv-wave', this)" style="border-color:#10b981">PV波形</button>
+    <button onclick="showSection('agc-wind-wave', this)" style="border-color:#10b981">風力波形</button>
+    <button onclick="showSection('agc-reg-analysis', this)" style="border-color:#10b981">調整力分析</button>
   </div>
 </div>
 
@@ -1081,6 +1086,60 @@
     </div>
   </div>
 
+  <!-- ==================== UC 需要/再エネ波形 ==================== -->
+  <div id="uc-waveform" class="section">
+    <h2 class="section-title" style="color:#f59e0b">ケース1: UC -- 需要曲線・再エネ波形</h2>
+    <div class="card">
+      <h3>季節別 需要曲線・再エネ出力プロファイル</h3>
+      <p>春夏秋冬それぞれの典型的な日の需要パターン。総需要（赤）からPV・風力を差し引いたネット需要（青破線）が発電機への供給要求となる。夏季は冷房負荷でピーク需要が高く、日中はPV出力により「ダックカーブ」が形成される。</p>
+      <img src="problem3_power/results/uc_demand_curves.png" onclick="openModal(this)">
+      <div class="caption">図: 季節別 需要・再エネプロファイル（帯域は±1σ）</div>
+    </div>
+    <div class="card">
+      <h3>年間電力需給推移 (365日)</h3>
+      <p>年間を通じた需要・太陽光・風力の日次推移。上段: 総需要とネット需要（差が再エネ削減分）。中段: 太陽光出力の季節変動。下段: 風力出力。太陽光は夏に高く冬に低い一方、風力は比較的一定のベース変動を示す。</p>
+      <img src="problem3_power/results/uc_annual_profile.png" onclick="openModal(this)">
+      <div class="caption">図: 年間365日の電力需給推移</div>
+    </div>
+    <div class="card">
+      <h3>夏季典型日: 需要曲線とUCスケジュール</h3>
+      <p>上段: 1日の需要・再エネ出力。下段: 各発電機の時刻別起動/停止をガントチャート形式で表示。石炭・LNG・GTは常時運転、揚水は深夜・ピーク時のみ稼働するパターンが視覚的に確認できる。</p>
+      <img src="problem3_power/results/uc_daily_schedule.png" onclick="openModal(this)">
+      <div class="caption">図: 夏季典型日の需要とUCスケジュール</div>
+    </div>
+  </div>
+
+  <!-- ==================== UC 発電機統計 ==================== -->
+  <div id="uc-genstats" class="section">
+    <h2 class="section-title" style="color:#f59e0b">ケース1: UC -- 発電機起動停止統計</h2>
+    <div class="card">
+      <h3>発電機別統計一覧</h3>
+      <table>
+        <tr><th>発電機</th><th>種別</th><th>容量(MW)</th><th>燃料費(JPY/kWh)</th><th>稼働率</th><th>年間起動回数</th><th>平均連続運転</th></tr>
+        <tr><td>Coal1</td><td>石炭</td><td>600</td><td>4.5</td><td>1.000</td><td>0</td><td>8760h</td></tr>
+        <tr><td>Coal2</td><td>石炭</td><td>500</td><td>4.8</td><td>1.000</td><td>0</td><td>8760h</td></tr>
+        <tr><td>Coal3</td><td>石炭</td><td>500</td><td>5.0</td><td>1.000</td><td>0</td><td>8760h</td></tr>
+        <tr><td>LNG1</td><td>LNG</td><td>400</td><td>7.0</td><td>1.000</td><td>0</td><td>8760h</td></tr>
+        <tr><td>LNG2</td><td>LNG</td><td>350</td><td>7.5</td><td>1.000</td><td>0</td><td>8760h</td></tr>
+        <tr><td>LNG3</td><td>LNG</td><td>300</td><td>8.0</td><td>1.000</td><td>0</td><td>8760h</td></tr>
+        <tr><td>GT1</td><td>GT</td><td>150</td><td>12.0</td><td>1.000</td><td>0</td><td>8760h</td></tr>
+        <tr><td>GT2</td><td>GT</td><td>100</td><td>13.0</td><td>1.000</td><td>0</td><td>8760h</td></tr>
+        <tr style="background:rgba(16,185,129,0.1)"><td>Pump1</td><td>揚水</td><td>300</td><td>0</td><td>0.493</td><td>807</td><td>5h</td></tr>
+        <tr style="background:rgba(16,185,129,0.1)"><td>Pump2</td><td>揚水</td><td>200</td><td>0</td><td>0.493</td><td>807</td><td>5h</td></tr>
+      </table>
+      <p style="margin-top:0.8rem; color:#94a3b8;">
+        石炭・LNG・GTは常時運転（ベースロード＋ミドル）。揚水のみ深夜・ピーク対応で頻繁にON/OFFサイクル（年間807回起動、平均5時間運転）。
+        これはメリットオーダーと<code>prev_status</code>制約の効果であり、SHAPが<code>is_pump</code>を4位に挙げた理由と整合する。
+      </p>
+    </div>
+    <div class="card">
+      <h3>発電機起動停止統計 (6パネル)</h3>
+      <p>(a) 稼働率、(b) 年間起動回数、(c) 平均連続運転時間、(d) 燃料費vs稼働率（メリットオーダー確認）、(e) 時刻別起動パターンヒートマップ。揚水の時刻依存パターンが顕著。</p>
+      <img src="problem3_power/results/uc_generator_stats.png" onclick="openModal(this)">
+      <div class="caption">図: 発電機起動停止の年間統計</div>
+    </div>
+  </div>
+
   <!-- ==================== AGC 概要 ==================== -->
   <div id="agc-overview" class="section">
     <h2 class="section-title" style="color:#10b981">ケース2: AGC30 調整力容量 -- 概要</h2>
@@ -1246,6 +1305,74 @@
         <img src="problem3_power/results/agc_method_comparison.png" onclick="openModal(this)">
         <div class="caption">図: AGC 手法比較棒グラフ (上位12特徴量)</div>
       </div>
+    </div>
+  </div>
+
+  <!-- ==================== AGC PV波形 ==================== -->
+  <div id="agc-pv-wave" class="section">
+    <h2 class="section-title" style="color:#10b981">ケース2: AGC30 -- 太陽光発電波形</h2>
+    <div class="card">
+      <h3>季節別 1週間の電力需給・再エネ出力波形</h3>
+      <p>春夏秋冬の代表的な1週間における需要・ネット需要・PV・風力の時系列波形。太陽光は日中のベル型パターンを示し、天候（雲量）により日ごとの変動が大きい。夏季は高い出力を持つ一方、冬季は出力が低い。</p>
+      <img src="problem3_power/results/agc_seasonal_waveforms.png" onclick="openModal(this)">
+      <div class="caption">図: 季節別1週間の電力需給波形</div>
+    </div>
+    <div class="card">
+      <h3>夏季10日間: 太陽光出力・急変量・予測誤差・調整力</h3>
+      <p>(a) PV出力の日変化。(b) 太陽光急変量 (solar_ramp) -- 雲の通過等による瞬時変動。上位10%の急変イベントを赤点でハイライト。(c) 太陽光予測誤差。(d) 結果として必要な調整力。PV急変イベント発生時に調整力が急増する相関が視覚的に確認できる。</p>
+      <img src="problem3_power/results/agc_pv_detail.png" onclick="openModal(this)">
+      <div class="caption">図: 夏季10日間の太陽光詳細波形と調整力の関係</div>
+    </div>
+    <div class="card">
+      <h3>再エネ出力の日変化パターン</h3>
+      <p>(a) 太陽光の日変化パターン (30日分の個別曲線+平均)。天候による日ごとのばらつきが大きい。(b) 風力の日変化パターン。太陽光と異なり時刻依存性が弱い。(c) PV設備容量別の出力パターン。設備容量が大きいほどピーク出力も変動幅も拡大する。</p>
+      <img src="problem3_power/results/agc_renewable_profiles.png" onclick="openModal(this)">
+      <div class="caption">図: 再エネ出力の日変化パターン</div>
+    </div>
+  </div>
+
+  <!-- ==================== AGC 風力波形 ==================== -->
+  <div id="agc-wind-wave" class="section">
+    <h2 class="section-title" style="color:#10b981">ケース2: AGC30 -- 風力発電波形</h2>
+    <div class="card">
+      <h3>夏季10日間: 風力出力・急変量・予測誤差</h3>
+      <p>(a) 風力出力の時系列。太陽光と異なり時刻依存性は弱いが、日ごとの風況変化により大きな変動を示す。(b) 風力急変量 (wind_ramp) -- 風況の急変による出力変動。(c) 風力予測誤差 -- PV予測誤差と比較してより一様な分布を示す。</p>
+      <img src="problem3_power/results/agc_wind_detail.png" onclick="openModal(this)">
+      <div class="caption">図: 夏季10日間の風力詳細波形</div>
+    </div>
+    <div class="card">
+      <h3>PVと風力の変動特性の比較</h3>
+      <table>
+        <tr><th>特性</th><th>太陽光 (PV)</th><th>風力</th></tr>
+        <tr><td>時刻依存性</td><td>強い（日中のみ出力）</td><td>弱い（24時間変動）</td></tr>
+        <tr><td>季節依存性</td><td>強い（夏>冬）</td><td>中程度</td></tr>
+        <tr><td>急変パターン</td><td>雲通過による離散的イベント</td><td>風況変化による連続的変動</td></tr>
+        <tr><td>予測誤差</td><td>平均144MW, 最大2938MW</td><td>分布が相対的に一様</td></tr>
+        <tr><td>調整力への寄与</td><td>58% (SHAP)</td><td>22% (SHAP)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== AGC 調整力分析 ==================== -->
+  <div id="agc-reg-analysis" class="section">
+    <h2 class="section-title" style="color:#10b981">ケース2: AGC30 -- 調整力構成分析</h2>
+    <div class="card">
+      <h3>調整力統計</h3>
+      <table>
+        <tr><th>統計量</th><th>値</th></tr>
+        <tr><td>平均必要調整力</td><td>345 MW</td></tr>
+        <tr><td>標準偏差</td><td>249 MW</td></tr>
+        <tr><td>最大値</td><td>2,488 MW</td></tr>
+        <tr><td>95パーセンタイル</td><td>789 MW</td></tr>
+        <tr><td>平均再エネ比率</td><td>14.2%</td></tr>
+        <tr><td>最大再エネ比率</td><td>64.5%</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>調整力の構成分析 (6パネル)</h3>
+      <p>(a) 必要調整力のヒストグラム（平均345MW, 95%ile=789MW）。(b) 時刻別調整力（日中のPV変動時間帯に増加）。(c) 月別調整力。(d) 太陽光急変量vs調整力の散布図（色=時刻）。(e) 太陽光予測誤差vs調整力（色=急変量）。(f) 再エネ比率vs調整力（色=需要変化率）。再エネ比率が高いほど調整力が増加する傾向。</p>
+      <img src="problem3_power/results/agc_regulation_analysis.png" onclick="openModal(this)">
+      <div class="caption">図: AGC30 調整力の構成分析</div>
     </div>
   </div>
 

@@ -11,6 +11,8 @@ import pandas as pd
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+plt.rcParams["font.family"] = "Hiragino Sans"
+plt.rcParams["axes.unicode_minus"] = False
 import shap
 from lime.lime_tabular import LimeTabularExplainer
 from sklearn.inspection import permutation_importance, PartialDependenceDisplay

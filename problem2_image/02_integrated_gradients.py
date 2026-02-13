@@ -21,6 +21,8 @@ import numpy as np
 import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
+plt.rcParams["font.family"] = "Hiragino Sans"
+plt.rcParams["axes.unicode_minus"] = False
 from captum.attr import IntegratedGradients, NoiseTunnel
 
 import sys

@@ -1,0 +1,1280 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>XAI 結果ビューア - 説明可能AI手法の可視化</title>
+<!-- KaTeX CSS -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+<!-- KaTeX JS -->
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+<!-- KaTeX Auto-render Extension -->
+<script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"
+  onload="renderMathInElement(document.body, {
+    delimiters: [
+      {left: '$$', right: '$$', display: true},
+      {left: '$', right: '$', display: false}
+    ],
+    throwOnError: false
+  });"></script>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', sans-serif; background: #0f172a; color: #e2e8f0; }
+
+  .header {
+    background: linear-gradient(135deg, #1e293b 0%, #334155 100%);
+    padding: 2rem;
+    text-align: center;
+    border-bottom: 2px solid #3b82f6;
+  }
+  .header h1 { font-size: 2rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .header p { color: #94a3b8; font-size: 1rem; }
+
+  .nav {
+    display: flex;
+    justify-content: center;
+    gap: 0.25rem;
+    padding: 0.8rem 1rem;
+    background: #1e293b;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    flex-wrap: wrap;
+    border-bottom: 1px solid #334155;
+  }
+  .nav-group {
+    display: flex;
+    gap: 0.2rem;
+    align-items: center;
+    padding: 0.2rem 0.4rem;
+    border-radius: 8px;
+    margin: 0.15rem;
+  }
+  .nav-group-label {
+    font-size: 0.7rem;
+    color: #94a3b8;
+    font-weight: 600;
+    padding: 0.3rem 0.5rem;
+    white-space: nowrap;
+  }
+  .nav button {
+    background: #334155;
+    color: #e2e8f0;
+    border: 1px solid #475569;
+    padding: 0.45rem 0.8rem;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 0.78rem;
+    transition: all 0.2s;
+    white-space: nowrap;
+  }
+  .nav button:hover { background: #3b82f6; border-color: #3b82f6; }
+  .nav button.active { background: #3b82f6; border-color: #60a5fa; font-weight: 600; }
+
+  .container { max-width: 1400px; margin: 0 auto; padding: 2rem; }
+
+  .section { display: none; }
+  .section.active { display: block; }
+
+  .section-title {
+    font-size: 1.5rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    padding-bottom: 0.5rem;
+    border-bottom: 1px solid #334155;
+  }
+
+  .card {
+    background: #1e293b;
+    border-radius: 12px;
+    padding: 1.5rem;
+    margin-bottom: 1.5rem;
+    border: 1px solid #334155;
+  }
+  .card h3 {
+    font-size: 1.1rem;
+    margin-bottom: 0.5rem;
+    color: #60a5fa;
+  }
+  .card p, .card li {
+    color: #94a3b8;
+    font-size: 0.9rem;
+    margin-bottom: 0.5rem;
+    line-height: 1.7;
+  }
+  .card ul {
+    padding-left: 1.5rem;
+    margin-bottom: 0.5rem;
+  }
+  .card img {
+    width: 100%;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: transform 0.2s;
+    margin-top: 0.5rem;
+  }
+  .card img:hover { transform: scale(1.02); }
+
+  .math-block {
+    background: #0f172a;
+    border: 1px solid #334155;
+    border-radius: 8px;
+    padding: 1rem 1.5rem;
+    margin: 0.8rem 0;
+    overflow-x: auto;
+    text-align: center;
+  }
+
+  .definition-box {
+    border-left: 4px solid #3b82f6;
+    padding: 1rem 1.5rem;
+    margin: 1rem 0;
+    background: rgba(59, 130, 246, 0.05);
+    border-radius: 0 8px 8px 0;
+  }
+  .definition-box h4 {
+    color: #60a5fa;
+    margin-bottom: 0.5rem;
+    font-size: 1rem;
+  }
+
+  .pros-cons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+    margin: 1rem 0;
+  }
+  .pros { border-left: 3px solid #22c55e; padding-left: 1rem; }
+  .cons { border-left: 3px solid #ef4444; padding-left: 1rem; }
+  .pros h4 { color: #22c55e; margin-bottom: 0.5rem; font-size: 0.95rem; }
+  .cons h4 { color: #ef4444; margin-bottom: 0.5rem; font-size: 0.95rem; }
+
+  .steps {
+    counter-reset: step-counter;
+    padding-left: 0;
+    list-style: none;
+  }
+  .steps li {
+    counter-increment: step-counter;
+    padding: 0.4rem 0 0.4rem 2.5rem;
+    position: relative;
+  }
+  .steps li::before {
+    content: counter(step-counter);
+    position: absolute;
+    left: 0;
+    top: 0.3rem;
+    width: 1.8rem;
+    height: 1.8rem;
+    background: #334155;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.8rem;
+    font-weight: 600;
+    color: #60a5fa;
+  }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; }
+  .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 1.5rem; }
+
+  @media (max-width: 900px) {
+    .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    .pros-cons { grid-template-columns: 1fr; }
+    .nav-group { flex-wrap: wrap; }
+  }
+
+  .modal {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0,0,0,0.9);
+    z-index: 1000;
+    cursor: pointer;
+    justify-content: center;
+    align-items: center;
+  }
+  .modal.show { display: flex; }
+  .modal img {
+    max-width: 95vw;
+    max-height: 95vh;
+    border-radius: 8px;
+  }
+
+  .badge {
+    display: inline-block;
+    padding: 0.2rem 0.6rem;
+    border-radius: 4px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    margin-right: 0.3rem;
+  }
+  .badge-blue { background: #1d4ed8; color: #dbeafe; }
+  .badge-green { background: #15803d; color: #dcfce7; }
+  .badge-purple { background: #7e22ce; color: #f3e8ff; }
+  .badge-orange { background: #c2410c; color: #ffedd5; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 1rem 0;
+    font-size: 0.9rem;
+  }
+  th, td {
+    padding: 0.6rem 0.8rem;
+    text-align: left;
+    border-bottom: 1px solid #334155;
+  }
+  th { background: #334155; color: #e2e8f0; font-weight: 600; }
+  td { color: #cbd5e1; }
+  tr:hover td { background: #1e3a5f; }
+
+  .caption {
+    text-align: center;
+    color: #64748b;
+    font-size: 0.8rem;
+    margin-top: 0.3rem;
+    font-style: italic;
+  }
+
+  /* KaTeX overrides for dark theme */
+  .katex { color: #e2e8f0; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <h1>XAI (説明可能AI) 結果ビューア</h1>
+  <p>7手法 / 3問題 (4ケース) / 50以上の可視化 -- 数式・定義・比較を含む包括的リファレンス</p>
+</div>
+
+<div class="nav">
+  <div class="nav-group">
+    <span class="nav-group-label">総合</span>
+    <button class="active" onclick="showSection('overview', this)">概要</button>
+  </div>
+  <div class="nav-group" style="background:rgba(59,130,246,0.1); border:1px solid rgba(59,130,246,0.3);">
+    <span class="nav-group-label" style="color:#60a5fa;">[表形式]</span>
+    <button onclick="showSection('shap', this)">SHAP</button>
+    <button onclick="showSection('lime', this)">LIME</button>
+    <button onclick="showSection('perm', this)">Permutation</button>
+    <button onclick="showSection('pdp', this)">PDP/ICE</button>
+    <button onclick="showSection('tabular-comp', this)">比較</button>
+  </div>
+  <div class="nav-group" style="background:rgba(168,85,247,0.1); border:1px solid rgba(168,85,247,0.3);">
+    <span class="nav-group-label" style="color:#a855f7;">[画像]</span>
+    <button onclick="showSection('gradcam', this)">Grad-CAM</button>
+    <button onclick="showSection('ig', this)">統合勾配</button>
+    <button onclick="showSection('occlusion', this)">Occlusion</button>
+    <button onclick="showSection('image-comp', this)">比較</button>
+  </div>
+  <div class="nav-group" style="background:rgba(245,158,11,0.1); border:1px solid rgba(245,158,11,0.3);">
+    <span class="nav-group-label" style="color:#f59e0b;">[UC]</span>
+    <button onclick="showSection('uc-overview', this)" style="border-color:#f59e0b">概要</button>
+    <button onclick="showSection('uc-shap', this)" style="border-color:#f59e0b">SHAP</button>
+    <button onclick="showSection('uc-lime', this)" style="border-color:#f59e0b">LIME</button>
+    <button onclick="showSection('uc-perm-pdp', this)" style="border-color:#f59e0b">Perm/PDP</button>
+    <button onclick="showSection('uc-comp', this)" style="border-color:#f59e0b">比較</button>
+  </div>
+  <div class="nav-group" style="background:rgba(16,185,129,0.1); border:1px solid rgba(16,185,129,0.3);">
+    <span class="nav-group-label" style="color:#10b981;">[AGC]</span>
+    <button onclick="showSection('agc-overview', this)" style="border-color:#10b981">概要</button>
+    <button onclick="showSection('agc-shap', this)" style="border-color:#10b981">SHAP</button>
+    <button onclick="showSection('agc-lime', this)" style="border-color:#10b981">LIME</button>
+    <button onclick="showSection('agc-perm-pdp', this)" style="border-color:#10b981">Perm/PDP</button>
+    <button onclick="showSection('agc-comp', this)" style="border-color:#10b981">比較</button>
+  </div>
+</div>
+
+<div class="container">
+
+  <!-- ==================== 概要 ==================== -->
+  <div id="overview" class="section active">
+    <h2 class="section-title">概要</h2>
+    <div class="card">
+      <h3>プロジェクト概要</h3>
+      <p>本プロジェクトでは、説明可能AI (XAI: eXplainable Artificial Intelligence) の主要7手法を、3つの異なる問題設定（4ケース）に適用し、各手法の特性・利点・限界を体系的に比較・分析する。機械学習モデルの「なぜその予測をしたか」を理解するための多角的なアプローチを提示する。</p>
+    </div>
+    <div class="card">
+      <h3>実験設計</h3>
+      <table>
+        <tr><th>問題</th><th>データセット</th><th>モデル</th><th>精度</th><th>XAI手法</th></tr>
+        <tr>
+          <td>表形式分類</td>
+          <td>乳がんデータ (569サンプル, 30特徴量)</td>
+          <td>RandomForest / GradientBoosting</td>
+          <td>95.6%</td>
+          <td><span class="badge badge-blue">SHAP</span><span class="badge badge-green">LIME</span><span class="badge badge-purple">Permutation</span><span class="badge badge-orange">PDP/ICE</span></td>
+        </tr>
+        <tr>
+          <td>画像分類</td>
+          <td>MNIST (70,000枚, 28x28)</td>
+          <td>CNN (2Conv + 2FC, PyTorch)</td>
+          <td>99.33%</td>
+          <td><span class="badge badge-blue">Grad-CAM</span><span class="badge badge-green">統合勾配</span><span class="badge badge-purple">Occlusion</span></td>
+        </tr>
+        <tr>
+          <td style="color:#f59e0b">起動停止計画 (UC)</td>
+          <td>87,600サンプル (365日 x 24時間 x 10発電機)</td>
+          <td>RandomForest / GradientBoosting</td>
+          <td>100%</td>
+          <td><span class="badge badge-blue">SHAP</span><span class="badge badge-green">LIME</span><span class="badge badge-purple">Permutation</span><span class="badge badge-orange">PDP/ICE</span></td>
+        </tr>
+        <tr>
+          <td style="color:#10b981">AGC30 調整力</td>
+          <td>17,520サンプル (365日 x 48コマ)</td>
+          <td>RandomForest / GradientBoosting</td>
+          <td>R²=0.97</td>
+          <td><span class="badge badge-blue">SHAP</span><span class="badge badge-green">LIME</span><span class="badge badge-purple">Permutation</span><span class="badge badge-orange">PDP/ICE</span></td>
+        </tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>スピアマン順位相関 (表形式手法間)</h3>
+      <p>各手法が導出した特徴量重要度ランキング間の相関を示す。値が高いほど手法間の一致度が高い。</p>
+      <table>
+        <tr><th></th><th>SHAP</th><th>LIME</th><th>Permutation</th><th>Tree(RF)</th><th>Tree(GB)</th></tr>
+        <tr><td><b>SHAP</b></td><td>1.000</td><td>0.904</td><td>0.360</td><td>0.974</td><td>0.604</td></tr>
+        <tr><td><b>LIME</b></td><td>0.904</td><td>1.000</td><td>0.398</td><td>0.905</td><td>0.598</td></tr>
+        <tr><td><b>Permutation</b></td><td>0.360</td><td>0.398</td><td>1.000</td><td>0.403</td><td>0.026</td></tr>
+        <tr><td><b>Tree(RF)</b></td><td>0.974</td><td>0.905</td><td>0.403</td><td>1.000</td><td>0.543</td></tr>
+        <tr><td><b>Tree(GB)</b></td><td>0.604</td><td>0.598</td><td>0.026</td><td>0.543</td><td>1.000</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>XAI手法の分類</h3>
+      <table>
+        <tr><th>分類軸</th><th>カテゴリ</th><th>該当手法</th></tr>
+        <tr><td rowspan="2"><b>説明範囲</b></td><td>大域的 (Global)</td><td>Permutation Importance, PDP</td></tr>
+        <tr><td>局所的 (Local)</td><td>SHAP, LIME, Grad-CAM, 統合勾配, Occlusion</td></tr>
+        <tr><td rowspan="2"><b>モデル依存性</b></td><td>モデル非依存 (Agnostic)</td><td>SHAP, LIME, Permutation, PDP/ICE, Occlusion</td></tr>
+        <tr><td>モデル依存 (Specific)</td><td>Grad-CAM (CNN), 統合勾配 (微分可能モデル)</td></tr>
+        <tr><td rowspan="2"><b>手法の種類</b></td><td>摂動ベース</td><td>LIME, Permutation, Occlusion</td></tr>
+        <tr><td>勾配ベース</td><td>Grad-CAM, 統合勾配</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== SHAP ==================== -->
+  <div id="shap" class="section">
+    <h2 class="section-title"><span class="badge badge-blue">SHAP</span> SHapley Additive exPlanations</h2>
+
+    <div class="card">
+      <div class="definition-box">
+        <h4>手法の定義</h4>
+        <p>SHAP (SHapley Additive exPlanations) は、協力ゲーム理論のShapley値に基づく特徴量帰属手法である。各特徴量が予測にどれだけ寄与したかを、すべての特徴量の部分集合に対する限界貢献度の加重平均として算出する。理論的一貫性が保証された統一的なフレームワークであり、局所的説明と大域的説明の両方を提供できる。</p>
+      </div>
+
+      <h3>数式</h3>
+      <p>特徴量 $i$ のShapley値は以下で定義される:</p>
+      <div class="math-block">
+        $$\phi_i(f) = \sum_{S \subseteq N \setminus \{i\}} \frac{|S|!(|N|-|S|-1)!}{|N|!} \left[ f(S \cup \{i\}) - f(S) \right]$$
+      </div>
+      <p>ここで、$N$ は全特徴量の集合、$S$ は $i$ を含まない部分集合、$f(S)$ は集合 $S$ の特徴量のみを用いた場合のモデル出力の期待値である。</p>
+
+      <h3>Shapley値の4つの公理的性質</h3>
+      <ul>
+        <li><b>効率性 (Efficiency):</b> 全特徴量のShapley値の和は、予測値と期待値の差に等しい: $\sum_{i=1}^{N} \phi_i = f(x) - E[f(x)]$</li>
+        <li><b>対称性 (Symmetry):</b> すべての部分集合に対して同じ限界貢献を持つ2つの特徴量は、同じShapley値を持つ</li>
+        <li><b>ダミー (Dummy / Null Player):</b> どの部分集合に追加しても予測に影響しない特徴量のShapley値は0</li>
+        <li><b>加法性 (Additivity):</b> 複数のモデルの合計に対するShapley値は、各モデルのShapley値の合計に等しい</li>
+      </ul>
+
+      <h3>アルゴリズムのステップ</h3>
+      <ol class="steps">
+        <li>全特徴量の集合 $N$ から、特徴量 $i$ を除くすべての部分集合 $S$ を列挙する</li>
+        <li>各部分集合 $S$ について、$S$ のみを使った予測 $f(S)$ と、$S \cup \{i\}$ を使った予測 $f(S \cup \{i\})$ を計算する</li>
+        <li>限界貢献 $f(S \cup \{i\}) - f(S)$ を、組合せ的重み $\frac{|S|!(|N|-|S|-1)!}{|N|!}$ で加重平均する</li>
+        <li>実用上は厳密計算が指数的に困難なため、TreeSHAP (木モデル用の高速版) やKernelSHAP (モデル非依存版) などの近似アルゴリズムを使用する</li>
+      </ol>
+
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>利点</h4>
+          <ul>
+            <li>理論的に一貫した唯一の帰属手法 (4公理を満たす)</li>
+            <li>局所的説明と大域的説明の両方を統一的に提供</li>
+            <li>モデル非依存 (KernelSHAP) と高速版 (TreeSHAP) を選択可能</li>
+            <li>特徴量間の相互作用も分析可能</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>欠点</h4>
+          <ul>
+            <li>特徴量数が多い場合、計算コストが高い (KernelSHAPは $O(2^N)$ の近似)</li>
+            <li>相関のある特徴量に対し、非現実的な入力組合せを評価する可能性</li>
+            <li>因果的説明ではなく、あくまで相関ベースの帰属</li>
+            <li>背景データセットの選択が結果に影響する</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-2">
+      <div class="card">
+        <h3>Beeswarm プロット</h3>
+        <p>各点が1サンプルを表す。X軸がSHAP値 (影響度)、色が特徴量の値を示す。右側に分布するほど陽性 (悪性) 予測への寄与が大きい。</p>
+        <img src="problem1_tabular/results/shap_summary_beeswarm.png" onclick="openModal(this)">
+        <div class="caption">図: SHAP Beeswarm プロット -- 全テストサンプルの特徴量帰属分布</div>
+      </div>
+      <div class="card">
+        <h3>特徴量重要度 (棒グラフ)</h3>
+        <p>全テストサンプルにおける平均絶対SHAP値。大域的な特徴量の重要度ランキングを示す。</p>
+        <img src="problem1_tabular/results/shap_summary_bar.png" onclick="openModal(this)">
+        <div class="caption">図: 平均 |SHAP値| による特徴量重要度</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>ウォーターフォールプロット (サンプル0)</h3>
+        <p>個別予測の分解: 悪性サンプルが正しく分類された際の、各特徴量の寄与を可視化。基準値 (期待値) から特徴量ごとに寄与が積み上がり最終予測に至る過程を示す。</p>
+        <img src="problem1_tabular/results/shap_waterfall_sample0.png" onclick="openModal(this)">
+        <div class="caption">図: サンプル0のウォーターフォール分解</div>
+      </div>
+      <div class="card">
+        <h3>依存性プロット (worst area)</h3>
+        <p>最重要特徴量 worst area の値とそのSHAP値の関係を示す。非線形な応答パターンや他の特徴量との相互作用が観察できる。</p>
+        <img src="problem1_tabular/results/shap_dependence_top.png" onclick="openModal(this)">
+        <div class="caption">図: worst area のSHAP依存性プロット</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== LIME ==================== -->
+  <div id="lime" class="section">
+    <h2 class="section-title"><span class="badge badge-green">LIME</span> Local Interpretable Model-agnostic Explanations</h2>
+
+    <div class="card">
+      <div class="definition-box">
+        <h4>手法の定義</h4>
+        <p>LIME (Local Interpretable Model-agnostic Explanations) は、任意のブラックボックスモデルの個別予測を、局所的に解釈可能な線形モデルで近似する手法である。説明対象の入力周辺で摂動サンプルを生成し、元モデルの予測をターゲットとして単純な解釈可能モデル (典型的には線形回帰) を学習することで、各特徴量の局所的な寄与度を推定する。</p>
+      </div>
+
+      <h3>数式</h3>
+      <p>LIMEの目的関数は以下のように定式化される:</p>
+      <div class="math-block">
+        $$\xi(x) = \arg\min_{g \in G} \; L(f, g, \pi_x) + \Omega(g)$$
+      </div>
+      <p>ここで:</p>
+      <ul>
+        <li>$f$ : 説明対象のブラックボックスモデル</li>
+        <li>$g \in G$ : 解釈可能なモデルの集合 (例: 線形モデル) から選ばれた説明モデル</li>
+        <li>$L(f, g, \pi_x)$ : $f$ と $g$ の近傍における忠実度損失 (例: 加重二乗誤差)</li>
+        <li>$\pi_x(z)$ : 入力 $x$ からの距離に基づく近傍カーネル重み。$x$ に近いサンプルほど大きな重みを持つ: $\pi_x(z) = \exp\left(-\frac{D(x,z)^2}{\sigma^2}\right)$</li>
+        <li>$\Omega(g)$ : 説明モデルの複雑さへのペナルティ (例: 非ゼロ係数の数)</li>
+      </ul>
+
+      <h3>アルゴリズムのステップ</h3>
+      <ol class="steps">
+        <li>説明対象の入力 $x$ の周辺で摂動サンプル $z_1, z_2, \ldots, z_N$ を生成する (特徴量をランダムにON/OFFする)</li>
+        <li>各摂動サンプルに対してブラックボックスモデル $f$ の予測値を取得する</li>
+        <li>各摂動サンプルと元の入力 $x$ との距離に基づいて近傍カーネル重み $\pi_x(z_i)$ を計算する</li>
+        <li>重み付き損失関数 $L(f, g, \pi_x)$ を最小化するように、複雑さペナルティ $\Omega(g)$ 付きで解釈可能モデル $g$ を学習する</li>
+        <li>学習された線形モデルの係数が各特徴量の局所的な寄与度となる</li>
+      </ol>
+
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>利点</h4>
+          <ul>
+            <li>完全にモデル非依存 -- どのモデルにも適用可能</li>
+            <li>直感的に理解しやすい (線形近似)</li>
+            <li>表形式、テキスト、画像など多様なデータ型に対応</li>
+            <li>個別予測の「なぜ」を具体的な条件で説明可能</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>欠点</h4>
+          <ul>
+            <li>摂動のランダム性により結果が不安定 (同じ入力でも毎回異なる説明)</li>
+            <li>近傍カーネル幅 $\sigma$ の設定が結果に大きく影響</li>
+            <li>高次元データでは局所線形近似が不十分な場合がある</li>
+            <li>理論的一貫性が保証されない (SHAPと異なり公理的基盤がない)</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid-3">
+      <div class="card">
+        <h3>サンプル 0 (悪性)</h3>
+        <p>悪性と判定されたサンプルに対するLIME局所説明。各特徴量の条件と寄与の方向が示される。</p>
+        <img src="problem1_tabular/results/lime_sample_0.png" onclick="openModal(this)">
+        <div class="caption">図: 悪性サンプルのLIME説明</div>
+      </div>
+      <div class="card">
+        <h3>サンプル 10 (良性)</h3>
+        <p>良性と判定されたサンプルに対するLIME局所説明。</p>
+        <img src="problem1_tabular/results/lime_sample_10.png" onclick="openModal(this)">
+        <div class="caption">図: 良性サンプルのLIME説明</div>
+      </div>
+      <div class="card">
+        <h3>サンプル 50 (良性)</h3>
+        <p>別の良性サンプルに対するLIME局所説明。</p>
+        <img src="problem1_tabular/results/lime_sample_50.png" onclick="openModal(this)">
+        <div class="caption">図: 良性サンプルのLIME説明</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>大域的特徴量重要度 (100サンプル集約)</h3>
+      <p>100テストサンプルのLIME重みを平均絶対値で集約したもの。個別のLIME説明を集約することで大域的な重要度ランキングを構築できる。</p>
+      <img src="problem1_tabular/results/lime_global_importance.png" onclick="openModal(this)">
+      <div class="caption">図: LIMEの大域的特徴量重要度 (平均 |LIME重み|)</div>
+    </div>
+  </div>
+
+  <!-- ==================== Permutation Importance ==================== -->
+  <div id="perm" class="section">
+    <h2 class="section-title"><span class="badge badge-purple">Permutation Importance</span> 置換重要度</h2>
+
+    <div class="card">
+      <div class="definition-box">
+        <h4>手法の定義</h4>
+        <p>Permutation Importance (置換重要度) は、各特徴量の値をランダムにシャッフル (置換) した際にモデルの性能がどれだけ低下するかを測定することで、特徴量の重要度を評価する手法である。シャッフルにより特徴量とターゲットの関係が断ち切られるため、重要な特徴量ほど性能低下が大きくなる。モデル非依存かつ実装が簡単な大域的手法である。</p>
+      </div>
+
+      <h3>数式</h3>
+      <p>特徴量 $j$ の置換重要度は以下で定義される:</p>
+      <div class="math-block">
+        $$\text{PI}_j = s - \frac{1}{K}\sum_{k=1}^{K} s_{j,k}$$
+      </div>
+      <p>ここで:</p>
+      <ul>
+        <li>$s$ : 元のデータに対するモデルのスコア (例: 正解率、R²)</li>
+        <li>$s_{j,k}$ : 特徴量 $j$ を $k$ 回目にシャッフルした際のモデルスコア</li>
+        <li>$K$ : シャッフルの繰り返し回数 (分散推定のため通常 $K \geq 10$)</li>
+      </ul>
+      <p>$\text{PI}_j$ が大きいほど、その特徴量が予測に重要であることを意味する。</p>
+
+      <h3>アルゴリズムのステップ</h3>
+      <ol class="steps">
+        <li>学習済みモデルの元のスコア $s$ をテストデータで計算する</li>
+        <li>各特徴量 $j$ について、テストデータの列 $j$ をランダムにシャッフルする</li>
+        <li>シャッフル後のデータでモデルスコア $s_{j,k}$ を計算する</li>
+        <li>ステップ2-3を $K$ 回繰り返し、スコア低下の平均 $\text{PI}_j = s - \frac{1}{K}\sum_k s_{j,k}$ を算出する</li>
+        <li>$K$ 回の結果から分散・信頼区間も推定可能</li>
+      </ol>
+
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>利点</h4>
+          <ul>
+            <li>完全にモデル非依存 -- あらゆるモデルに適用可能</li>
+            <li>実装が極めて簡単</li>
+            <li>テストデータでの計算により過学習を反映</li>
+            <li>複数回の繰り返しで統計的信頼区間を推定可能</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>欠点</h4>
+          <ul>
+            <li>相関のある特徴量が存在すると重要度が過小評価される (情報が冗長なため)</li>
+            <li>シャッフルにより非現実的な入力が生成される可能性</li>
+            <li>大域的な重要度のみ (個別予測の説明は不可)</li>
+            <li>計算コストは $O(N \times K \times |\text{test}|)$ で特徴量数に線形</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>RandomForest vs GradientBoosting</h3>
+      <p>2つのモデルに対する置換重要度の比較。モデルによって重要な特徴量の順位が異なり、特にGBは少数の特徴量に依存する傾向がある。</p>
+      <img src="problem1_tabular/results/permutation_importance.png" onclick="openModal(this)">
+      <div class="caption">図: 2モデルの置換重要度比較</div>
+    </div>
+    <div class="card">
+      <h3>分布 (30回繰り返し, RF)</h3>
+      <p>RandomForestに対し30回のシャッフルを行った際の重要度の分布。箱ひげ図で各特徴量の安定性を確認できる。</p>
+      <img src="problem1_tabular/results/permutation_importance_boxplot.png" onclick="openModal(this)">
+      <div class="caption">図: 置換重要度の分布 (30回繰り返し)</div>
+    </div>
+  </div>
+
+  <!-- ==================== PDP/ICE ==================== -->
+  <div id="pdp" class="section">
+    <h2 class="section-title"><span class="badge badge-orange">PDP / ICE</span> 部分依存プロット / 個別条件付き期待値</h2>
+
+    <div class="card">
+      <div class="definition-box">
+        <h4>手法の定義</h4>
+        <p>PDP (Partial Dependence Plot; 部分依存プロット) は、対象特徴量と予測値の間の平均的な関係を可視化する手法である。他の特徴量の影響を周辺化 (平均化) することで、対象特徴量が予測に与える「平均的な効果」を抽出する。ICE (Individual Conditional Expectation; 個別条件付き期待値) は各サンプルの応答曲線を個別に描画し、サンプル間の異質性 (heterogeneity) を可視化する。</p>
+      </div>
+
+      <h3>数式</h3>
+      <p>対象特徴量集合 $S$ に対する部分依存関数は以下で定義される:</p>
+      <div class="math-block">
+        $$\hat{f}_S(x_S) = \frac{1}{n}\sum_{i=1}^{n} f(x_S, x_{C}^{(i)})$$
+      </div>
+      <p>ここで:</p>
+      <ul>
+        <li>$x_S$ : 対象特徴量の値 (変化させる)</li>
+        <li>$x_C^{(i)}$ : $i$ 番目サンプルの補特徴量 (対象以外の特徴量) の値 (固定)</li>
+        <li>$n$ : データセットのサンプル数</li>
+        <li>$f$ : 学習済みモデルの予測関数</li>
+      </ul>
+      <p>ICEの場合は、各 $i$ について $f(x_S, x_C^{(i)})$ を個別にプロットする (平均化しない)。</p>
+
+      <h3>アルゴリズムのステップ</h3>
+      <ol class="steps">
+        <li>対象特徴量 $x_S$ のグリッドポイントを設定する (例: 最小値から最大値まで等間隔)</li>
+        <li>各グリッドポイント $x_S^{(g)}$ に対して、データセットの全サンプルの対象特徴量をその値に置き換える</li>
+        <li>置き換え後の全サンプルに対してモデル予測を行う</li>
+        <li>PDP: 全サンプルの予測値の平均を計算してプロットする</li>
+        <li>ICE: 各サンプルの予測値を個別にプロットする (平均化せずに個々の線を描画)</li>
+      </ol>
+
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>利点</h4>
+          <ul>
+            <li>直感的に理解しやすい可視化</li>
+            <li>モデル非依存 -- 任意のモデルに適用可能</li>
+            <li>非線形関係も捉えることができる</li>
+            <li>ICEと組み合わせることでサンプル間の異質性を発見可能</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>欠点</h4>
+          <ul>
+            <li>特徴量間の相関を無視するため、非現実的な入力で計算される場合がある</li>
+            <li>対象特徴量と他の特徴量に強い相互作用がある場合、平均化により情報が失われる</li>
+            <li>2次元以上の可視化は解釈が困難</li>
+            <li>計算コストはグリッド数 x サンプル数に比例</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>上位6特徴量: PDP + ICE</h3>
+      <p>赤線 = PDP (平均効果)。青線 = ICE (個別サンプルの応答)。PDP線の周りにICE線が集中している場合、特徴量効果が均質であることを示す。ICE線が大きく散らばっている場合は相互作用の存在を示唆する。</p>
+      <img src="problem1_tabular/results/pdp_ice_top6.png" onclick="openModal(this)">
+      <div class="caption">図: 上位6特徴量の PDP + ICE プロット</div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>2次元 PDP (相互作用)</h3>
+        <p>worst radius と worst perimeter の相互作用を示す2次元部分依存プロット。2つの特徴量の組合せ効果を可視化。</p>
+        <img src="problem1_tabular/results/pdp_2d_interaction.png" onclick="openModal(this)">
+        <div class="caption">図: 2次元 PDP -- worst radius x worst perimeter</div>
+      </div>
+      <div class="card">
+        <h3>木モデル特徴量重要度 (GB)</h3>
+        <p>GradientBoostingの組み込みGini/分割重要度。モデル固有の重要度指標として参考値。</p>
+        <img src="problem1_tabular/results/tree_feature_importance.png" onclick="openModal(this)">
+        <div class="caption">図: GradientBoosting 組み込み特徴量重要度</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 表形式手法 比較 ==================== -->
+  <div id="tabular-comp" class="section">
+    <h2 class="section-title">表形式XAI手法の比較</h2>
+    <div class="card">
+      <h3>正規化特徴量重要度 (全手法)</h3>
+      <p>上位15特徴量について、各手法の重要度を [0, 1] に正規化して比較。SHAP・LIME・Tree(RF) は概ね一致するが、Permutation は異なるランキングを示す場合がある。</p>
+      <img src="problem1_tabular/results/comparison_bar.png" onclick="openModal(this)">
+      <div class="caption">図: 全手法の正規化特徴量重要度 (上位15)</div>
+    </div>
+    <div class="card">
+      <h3>スピアマン順位相関ヒートマップ</h3>
+      <p>緑 = 高い一致、赤 = 低い一致。SHAP-LIME間の相関が0.904と非常に高い一方、Permutation-Tree(GB)間は0.026とほぼ無相関。手法の理論的背景の違いがランキングの差異として現れている。</p>
+      <img src="problem1_tabular/results/comparison_correlation.png" onclick="openModal(this)">
+      <div class="caption">図: 手法間のスピアマン順位相関ヒートマップ</div>
+    </div>
+    <div class="card">
+      <h3>手法特性の比較表</h3>
+      <table>
+        <tr><th>手法</th><th>説明範囲</th><th>計算コスト</th><th>理論的保証</th><th>相関特徴量への堅牢性</th></tr>
+        <tr><td>SHAP</td><td>局所 + 大域</td><td>中~高</td><td>あり (4公理)</td><td>中</td></tr>
+        <tr><td>LIME</td><td>局所 (集約で大域化)</td><td>中</td><td>なし</td><td>中</td></tr>
+        <tr><td>Permutation</td><td>大域のみ</td><td>低~中</td><td>なし</td><td>低 (過小評価の傾向)</td></tr>
+        <tr><td>PDP/ICE</td><td>大域 (可視化)</td><td>中</td><td>なし</td><td>低 (非現実的な入力)</td></tr>
+      </table>
+    </div>
+  </div>
+
+  <!-- ==================== Grad-CAM ==================== -->
+  <div id="gradcam" class="section">
+    <h2 class="section-title"><span class="badge badge-blue">Grad-CAM</span> 勾配加重クラス活性化マッピング</h2>
+
+    <div class="card">
+      <div class="definition-box">
+        <h4>手法の定義</h4>
+        <p>Grad-CAM (Gradient-weighted Class Activation Mapping) は、CNNの最終畳み込み層の勾配情報を利用して、対象クラスの予測に対する空間的な注意マップ (ヒートマップ) を生成する手法である。各特徴マップのチャネルに対して、対象クラスに関する勾配の全体平均を重みとして加重和を計算し、ReLUを適用することで正の寄与のみを可視化する。</p>
+      </div>
+
+      <h3>数式</h3>
+      <p>まず、クラス $c$ に対する特徴マップ $A^k$ のチャネル重要度 $\alpha_k^c$ を計算する:</p>
+      <div class="math-block">
+        $$\alpha_k^c = \frac{1}{Z}\sum_i\sum_j \frac{\partial y^c}{\partial A^k_{ij}}$$
+      </div>
+      <p>ここで $y^c$ はクラス $c$ のスコア (softmax前)、$A^k_{ij}$ は $k$ 番目の特徴マップの位置 $(i,j)$ の値、$Z$ は特徴マップの空間サイズである。</p>
+      <p>次に、加重和にReLUを適用してGrad-CAMマップを得る:</p>
+      <div class="math-block">
+        $$L^c_{\text{Grad-CAM}} = \text{ReLU}\left(\sum_k \alpha_k^c A^k\right)$$
+      </div>
+      <p>ReLUにより、対象クラスに正の寄与を持つ領域のみが可視化される。</p>
+
+      <h3>アルゴリズムのステップ</h3>
+      <ol class="steps">
+        <li>入力画像をCNNに順伝播させ、対象クラス $c$ のスコア $y^c$ を取得する</li>
+        <li>$y^c$ を最終畳み込み層の各特徴マップ $A^k$ に対して逆伝播し、勾配 $\frac{\partial y^c}{\partial A^k_{ij}}$ を計算する</li>
+        <li>各チャネルの勾配を全空間位置で平均化し、重み $\alpha_k^c$ を得る (Global Average Pooling)</li>
+        <li>全チャネルの特徴マップの加重和 $\sum_k \alpha_k^c A^k$ を計算する</li>
+        <li>ReLUを適用して負の値を0にし、入力画像サイズにアップサンプリングしてヒートマップとする</li>
+      </ol>
+
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>利点</h4>
+          <ul>
+            <li>1回の逆伝播で計算可能 -- 高速</li>
+            <li>クラスごとに異なるヒートマップを生成可能</li>
+            <li>CNN全般に適用可能 (アーキテクチャ変更不要)</li>
+            <li>高水準な「どこを見ているか」の直感的な可視化</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>欠点</h4>
+          <ul>
+            <li>解像度が最終畳み込み層に依存するため粗い (低解像度)</li>
+            <li>CNN以外のアーキテクチャには直接適用困難</li>
+            <li>ピクセルレベルの精密な帰属は不可能</li>
+            <li>複数物体が同じ特徴マップに含まれる場合、分離が困難</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>20サンプル グリッド</h3>
+      <p>緑タイトル = 正解、赤 = 不正解。ヒートマップはCNNの注意領域を示す。数字の主要なストローク部分に注意が集中していることが確認できる。</p>
+      <img src="problem2_image/results/gradcam_grid.png" onclick="openModal(this)">
+      <div class="caption">図: 20サンプルのGrad-CAMヒートマップ グリッド</div>
+    </div>
+    <div class="card">
+      <h3>クラスごとのGrad-CAM (サンプル0: 数字7)</h3>
+      <p>CNNが各クラスについて異なる領域に注目することを示す。正解クラス (7) のヒートマップが最も明瞭で意味のある領域をハイライトしている。</p>
+      <img src="problem2_image/results/gradcam_per_class.png" onclick="openModal(this)">
+      <div class="caption">図: クラス別 Grad-CAM マップ (10クラス比較)</div>
+    </div>
+  </div>
+
+  <!-- ==================== 統合勾配 ==================== -->
+  <div id="ig" class="section">
+    <h2 class="section-title"><span class="badge badge-green">統合勾配</span> Integrated Gradients</h2>
+
+    <div class="card">
+      <div class="definition-box">
+        <h4>手法の定義</h4>
+        <p>統合勾配 (Integrated Gradients) は、ベースライン (例: 黒画像) から入力画像までの経路に沿って勾配を累積する手法である。ベースラインから入力への直線経路上の各点での勾配を積分することで、各入力特徴 (ピクセル) の帰属値を算出する。完全性 (Completeness) と感度 (Sensitivity) の2つの公理を満たす理論的に根拠のある手法である。</p>
+      </div>
+
+      <h3>数式</h3>
+      <p>入力 $x$ のベースライン $x'$ に対する特徴量 $i$ の統合勾配は以下で定義される:</p>
+      <div class="math-block">
+        $$\text{IG}_i(x) = (x_i - x'_i) \times \int_{\alpha=0}^{1} \frac{\partial F(x' + \alpha(x - x'))}{\partial x_i} \, d\alpha$$
+      </div>
+      <p>ここで:</p>
+      <ul>
+        <li>$x$ : 入力画像</li>
+        <li>$x'$ : ベースライン画像 (通常は黒画像、ゼロベクトル)</li>
+        <li>$F$ : モデルの予測関数</li>
+        <li>$\alpha \in [0, 1]$ : ベースラインから入力への補間パラメータ</li>
+        <li>$(x_i - x'_i)$ : スケーリング因子 (入力とベースラインの差分)</li>
+      </ul>
+      <p><b>完全性公理:</b> $\sum_{i=1}^{n} \text{IG}_i(x) = F(x) - F(x')$ (帰属値の総和 = 予測値の差)</p>
+
+      <h3>アルゴリズムのステップ</h3>
+      <ol class="steps">
+        <li>ベースライン $x'$ を設定する (通常は全てゼロの黒画像)</li>
+        <li>ベースラインから入力画像への直線経路上に $m$ 個の補間点を生成する: $x^{(k)} = x' + \frac{k}{m}(x - x')$ ($k = 0, 1, \ldots, m$)</li>
+        <li>各補間点でモデルの勾配 $\frac{\partial F(x^{(k)})}{\partial x_i}$ を計算する</li>
+        <li>全補間点の勾配を平均化し (Riemann近似)、スケーリング因子 $(x_i - x'_i)$ を乗じる</li>
+        <li>SmoothGrad変種: 入力にガウスノイズを加えた複数の帰属を平均化してノイズを軽減する</li>
+      </ol>
+
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>利点</h4>
+          <ul>
+            <li>完全性公理を満たす -- 帰属値の合計が予測差と一致</li>
+            <li>ピクセルレベルの高解像度な帰属が可能</li>
+            <li>微分可能な任意のモデルに適用可能</li>
+            <li>実装が比較的単純 (勾配計算の繰り返し)</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>欠点</h4>
+          <ul>
+            <li>ベースラインの選択が結果に大きく影響する</li>
+            <li>補間ステップ数 $m$ の設定が必要 (少ないと不正確)</li>
+            <li>勾配がノイジーな場合、帰属もノイジーになる (SmoothGradで緩和可能)</li>
+            <li>非微分モデル (決定木等) には適用不可</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>統合勾配 + SmoothGrad グリッド (8サンプル)</h3>
+      <p>赤 = 正の帰属 (クラスを支持するピクセル)、青 = 負の帰属 (クラスに反対するピクセル)。SmoothGradは入力にノイズを追加して複数回帰属を平均化することで、よりクリーンな帰属マップを生成する。</p>
+      <img src="problem2_image/results/integrated_gradients_grid.png" onclick="openModal(this)">
+      <div class="caption">図: 統合勾配 (IG) と SmoothGrad の比較グリッド</div>
+    </div>
+    <div class="card">
+      <h3>クラスごとの帰属 (サンプル0: 数字7)</h3>
+      <p>どのピクセルが各クラスを支持/反対しているかを可視化。正解クラスでは数字のストロークに正の帰属が集中する。</p>
+      <img src="problem2_image/results/ig_per_class.png" onclick="openModal(this)">
+      <div class="caption">図: クラス別 統合勾配帰属マップ (10クラス比較)</div>
+    </div>
+  </div>
+
+  <!-- ==================== Occlusion ==================== -->
+  <div id="occlusion" class="section">
+    <h2 class="section-title"><span class="badge badge-purple">Occlusion感度</span> オクルージョン分析</h2>
+
+    <div class="card">
+      <div class="definition-box">
+        <h4>手法の定義</h4>
+        <p>Occlusion感度 (オクルージョン分析) は、入力画像上でパッチ (小さな矩形領域) をスライドさせ、各位置でその領域をマスク (例: ゼロで置換) した際の予測変化を測定する手法である。予測が大きく変化する領域は、モデルの判断にとって重要であることを意味する。勾配を使用しないため、完全にモデル非依存であり、任意のモデルに適用可能である。</p>
+      </div>
+
+      <h3>数式</h3>
+      <p>位置 $(i,j)$ にウィンドウサイズ $w \times w$ のマスクを適用した際のオクルージョン感度マップは以下のように定義される:</p>
+      <div class="math-block">
+        $$O(i,j) = F(x) - F(\tilde{x}_{i,j})$$
+      </div>
+      <p>ここで:</p>
+      <ul>
+        <li>$F(x)$ : 元の入力に対するターゲットクラスの予測確率</li>
+        <li>$\tilde{x}_{i,j}$ : 位置 $(i,j)$ を中心とする $w \times w$ の領域をマスク値 (例: 0) で置換した入力</li>
+        <li>$O(i,j) > 0$ : その領域がクラス予測に正の寄与 (マスクで予測が下がる)</li>
+        <li>$O(i,j) < 0$ : その領域がクラス予測に負の寄与 (マスクで予測が上がる)</li>
+      </ul>
+
+      <h3>アルゴリズムのステップ</h3>
+      <ol class="steps">
+        <li>元の入力画像に対するモデルの予測確率 $F(x)$ を計算する</li>
+        <li>マスクウィンドウ (例: 5x5) を画像の左上から右下まで1ピクセルずつスライドさせる</li>
+        <li>各位置でウィンドウ内のピクセルをマスク値 (0やグレー) に置換する</li>
+        <li>マスク後の画像に対する予測確率 $F(\tilde{x}_{i,j})$ を計算する</li>
+        <li>各位置の予測変化 $O(i,j) = F(x) - F(\tilde{x}_{i,j})$ をマップとして可視化する</li>
+      </ol>
+
+      <div class="pros-cons">
+        <div class="pros">
+          <h4>利点</h4>
+          <ul>
+            <li>完全にモデル非依存 -- 勾配不要、任意のモデルに適用可能</li>
+            <li>直感的に理解しやすい (「隠したら予測が変わる = 重要」)</li>
+            <li>実装が極めて単純</li>
+            <li>ウィンドウサイズを変えることで異なる空間スケールの分析が可能</li>
+          </ul>
+        </div>
+        <div class="cons">
+          <h4>欠点</h4>
+          <ul>
+            <li>計算コストが非常に高い ($O(H \times W)$ 回の順伝播が必要)</li>
+            <li>ウィンドウサイズの選択が結果に大きく影響する</li>
+            <li>空間解像度がウィンドウサイズに依存 (大きいウィンドウ = 粗い結果)</li>
+            <li>マスク値の選択 (0, 平均値, ノイズ等) も結果に影響する</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <h3>ウィンドウサイズ比較 (3x3, 5x5, 7x7)</h3>
+      <p>ウィンドウサイズが大きいほど粗いが明確なパターンとなり、小さいほど細かいが ノイジーになる。タスクに応じた適切なサイズ選択が重要。</p>
+      <img src="problem2_image/results/occlusion_window_comparison.png" onclick="openModal(this)">
+      <div class="caption">図: ウィンドウサイズによるオクルージョンマップの変化</div>
+    </div>
+    <div class="card">
+      <h3>20サンプル グリッド (5x5ウィンドウ)</h3>
+      <p>多様な数字に対するオクルージョン感度マップ。数字の中心部分やストロークの交差点が重要な領域として検出される傾向がある。</p>
+      <img src="problem2_image/results/occlusion_grid.png" onclick="openModal(this)">
+      <div class="caption">図: 20サンプルの Occlusion 感度マップ グリッド</div>
+    </div>
+    <div class="card">
+      <h3>元画像 vs Occlusionマップ</h3>
+      <p>元の入力画像とオクルージョン感度マップの直接比較。モデルが予測に使用している領域が明確に可視化される。</p>
+      <img src="problem2_image/results/occlusion_comparison.png" onclick="openModal(this)">
+      <div class="caption">図: 元画像とオクルージョンマップの比較</div>
+    </div>
+  </div>
+
+  <!-- ==================== 画像手法 比較 ==================== -->
+  <div id="image-comp" class="section">
+    <h2 class="section-title">画像XAI手法の比較</h2>
+    <div class="card">
+      <h3>Grad-CAM vs 統合勾配 vs Occlusion</h3>
+      <p>8サンプル、4列: 元画像、Grad-CAM (領域レベル)、統合勾配 (ピクセルレベル)、Occlusion (パッチレベル)。各手法の空間解像度と帰属パターンの違いが明確に現れている。</p>
+      <img src="problem2_image/results/image_xai_comparison.png" onclick="openModal(this)">
+      <div class="caption">図: 3手法の帰属マップ並列比較 (8サンプル)</div>
+    </div>
+    <div class="card">
+      <h3>手法特性の比較表</h3>
+      <table>
+        <tr><th>手法</th><th>粒度</th><th>計算コスト</th><th>勾配の必要性</th><th>理論的保証</th><th>主な用途</th></tr>
+        <tr><td>Grad-CAM</td><td>領域 (低解像度)</td><td>低</td><td>あり</td><td>なし</td><td>CNN注意領域の高速可視化</td></tr>
+        <tr><td>統合勾配</td><td>ピクセル (高解像度)</td><td>中</td><td>あり</td><td>あり (完全性)</td><td>精密なピクセルレベル帰属</td></tr>
+        <tr><td>Occlusion</td><td>パッチ (ウィンドウ依存)</td><td>高</td><td>なし</td><td>なし</td><td>モデル非依存の感度分析</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>選択指針</h3>
+      <ul>
+        <li><b>高速な概要把握:</b> Grad-CAM -- 1回の逆伝播で注意領域を可視化</li>
+        <li><b>精密な帰属分析:</b> 統合勾配 -- ピクセルレベルの詳細な帰属 (公理的保証付き)</li>
+        <li><b>モデル非依存な検証:</b> Occlusion -- 勾配不要で任意のモデルに適用可能</li>
+        <li><b>推奨:</b> まずGrad-CAMで概要を把握し、必要に応じて統合勾配で詳細分析、Occlusionで交差検証</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- ==================== UC 概要 ==================== -->
+  <div id="uc-overview" class="section">
+    <h2 class="section-title" style="color:#f59e0b">ケース1: 起動停止計画 (UC) -- 概要</h2>
+    <div class="card">
+      <h3>問題の説明</h3>
+      <p>10発電機 (石炭x3, LNGx3, GTx2, 揚水x2) / 365日 x 24時間 x 10台 = 87,600サンプル<br>
+      タスク: 二値分類 (起動/停止) / モデル: RF &amp; GB (精度 100%)<br>
+      19特徴量: net_demand, hour, fuel_cost, prev_status, 発電機種別フラグ等</p>
+      <table>
+        <tr><th>順位</th><th>特徴量 (SHAP)</th><th>平均|SHAP|</th><th>電力系統の解釈</th></tr>
+        <tr><td>1</td><td><b>net_demand</b></td><td>0.0430</td><td>再エネ差し引き後の正味需要 -- 直接的な供給要件</td></tr>
+        <tr><td>2</td><td><b>hour</b></td><td>0.0413</td><td>時刻 -- 負荷曲線のピーク/オフピーク</td></tr>
+        <tr><td>3</td><td><b>prev_status</b></td><td>0.0353</td><td>前時刻の起動/停止状態 -- 最小起動/停止時間制約</td></tr>
+        <tr><td>4</td><td><b>is_pump</b></td><td>0.0326</td><td>揚水発電フラグ -- 根本的に異なる運用特性</td></tr>
+        <tr><td>5</td><td><b>fuel_cost</b></td><td>0.0311</td><td>燃料費 -- メリットオーダーの基礎</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>UC意思決定の3層構造 (SHAPから導出)</h3>
+      <p style="font-family:monospace; white-space:pre; color:#e2e8f0; line-height:1.8;">
+第1層: 需給バランス (net_demand, hour)
+  -> 「どれだけの供給力が必要か?」
+
+第2層: 運用制約 (prev_status, min_up_h, min_down_h)
+  -> 「このユニットは起動/停止できるか?」
+
+第3層: 経済性 (fuel_cost, startup_cost)
+  -> 「どのユニットから起動するか?」(メリットオーダー)
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================== UC SHAP ==================== -->
+  <div id="uc-shap" class="section">
+    <h2 class="section-title" style="color:#f59e0b">ケース1: UC -- SHAP分析</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>SHAP Beeswarm</h3>
+        <p>UC意思決定に対する全特徴量の寄与分布。net_demandとhourが最も広い分布を持ち、需給バランスが支配的要因であることを示す。</p>
+        <img src="problem3_power/results/uc_shap_beeswarm.png" onclick="openModal(this)">
+        <div class="caption">図: UC SHAP Beeswarm プロット</div>
+      </div>
+      <div class="card">
+        <h3>SHAP特徴量重要度 (棒グラフ)</h3>
+        <p>平均絶対SHAP値によるランキング。</p>
+        <img src="problem3_power/results/uc_shap_bar.png" onclick="openModal(this)">
+        <div class="caption">図: UC SHAP 特徴量重要度</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>SHAP依存性: net_demand</h3>
+        <p>正味需要 vs SHAP値。約1500MWの境界で停止決定に移行することが読み取れる。</p>
+        <img src="problem3_power/results/uc_shap_dep_net_demand.png" onclick="openModal(this)">
+        <div class="caption">図: net_demand のSHAP依存性プロット</div>
+      </div>
+      <div class="card">
+        <h3>SHAP依存性: hour</h3>
+        <p>時刻 vs SHAP値。夜間時間帯で停止確率が上昇する傾向が確認できる。</p>
+        <img src="problem3_power/results/uc_shap_dep_hour.png" onclick="openModal(this)">
+        <div class="caption">図: hour のSHAP依存性プロット</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>ウォーターフォール: 起動決定</h3>
+        <p>あるユニットが起動された理由を特徴量ごとに分解したもの。高需要と低燃料費が起動を後押ししている。</p>
+        <img src="problem3_power/results/uc_shap_waterfall_commit.png" onclick="openModal(this)">
+        <div class="caption">図: 起動決定のウォーターフォール分解</div>
+      </div>
+      <div class="card">
+        <h3>ウォーターフォール: 停止決定</h3>
+        <p>あるユニットが停止された理由を特徴量ごとに分解したもの。低需要と高燃料費が停止を促している。</p>
+        <img src="problem3_power/results/uc_shap_waterfall_stop.png" onclick="openModal(this)">
+        <div class="caption">図: 停止決定のウォーターフォール分解</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== UC LIME ==================== -->
+  <div id="uc-lime" class="section">
+    <h2 class="section-title" style="color:#f59e0b">ケース1: UC -- LIME分析</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>LIME: 起動決定</h3>
+        <p>net_demand > 2100 かつ fuel_cost &lt;= 7.5 の場合、高需要 + 安価なユニット = 起動。LIMEは条件付きルールとして局所的な判断根拠を説明する。</p>
+        <img src="problem3_power/results/uc_lime_commit.png" onclick="openModal(this)">
+        <div class="caption">図: 起動決定サンプルのLIME説明</div>
+      </div>
+      <div class="card">
+        <h3>LIME: 停止決定</h3>
+        <p>net_demand &lt;= 1500 かつ is_gt = 1 の場合、低需要 + GTユニット = 停止。経済的にGTは停止が優先される。</p>
+        <img src="problem3_power/results/uc_lime_stop.png" onclick="openModal(this)">
+        <div class="caption">図: 停止決定サンプルのLIME説明</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>LIME: 大域的特徴量重要度 (200サンプル)</h3>
+      <p>200テストサンプルのLIME重みを集約。SHAPとの比較で、局所線形近似に基づくランキングの特徴が確認できる。</p>
+      <img src="problem3_power/results/uc_lime_global.png" onclick="openModal(this)">
+      <div class="caption">図: UC LIME 大域的特徴量重要度</div>
+    </div>
+  </div>
+
+  <!-- ==================== UC Permutation / PDP ==================== -->
+  <div id="uc-perm-pdp" class="section">
+    <h2 class="section-title" style="color:#f59e0b">ケース1: UC -- 置換重要度 &amp; PDP/ICE</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>置換重要度</h3>
+        <p>net_demandとhourのみが有意な重要度を示す。精度100%のモデルは個別特徴量のシャッフルに対して堅牢であり、特徴量間の冗長性が高いことを示唆する。</p>
+        <img src="problem3_power/results/uc_permutation.png" onclick="openModal(this)">
+        <div class="caption">図: UC 置換重要度</div>
+      </div>
+      <div class="card">
+        <h3>PDP + ICE: 上位4特徴量</h3>
+        <p>部分依存プロットとICE線による個別応答曲線の可視化。net_demandの閾値効果が明確に現れている。</p>
+        <img src="problem3_power/results/uc_pdp_top4.png" onclick="openModal(this)">
+        <div class="caption">図: UC 上位4特徴量の PDP + ICE</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== UC 手法比較 ==================== -->
+  <div id="uc-comp" class="section">
+    <h2 class="section-title" style="color:#f59e0b">ケース1: UC -- XAI手法比較</h2>
+    <div class="card">
+      <p>UCのスピアマン相関は低い (0.14~0.42)。これはUCのルールベースの性質に起因する。精度100%のモデルでは特徴量間の相互作用が強く、各手法が異なる側面を捉えていることを示す。SHAP・LIMEは個別決定の根拠を詳細に説明できるが、Permutationは冗長な特徴量を過小評価する傾向がある。</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>手法相関ヒートマップ</h3>
+        <p>手法間のスピアマン順位相関。表形式問題と比べて相関が全体的に低い。</p>
+        <img src="problem3_power/results/uc_method_correlation.png" onclick="openModal(this)">
+        <div class="caption">図: UC 手法間相関ヒートマップ</div>
+      </div>
+      <div class="card">
+        <h3>手法比較 (上位12)</h3>
+        <p>各手法の正規化重要度を並列比較。net_demandの高い一致とそれ以外の特徴量の乖離が確認できる。</p>
+        <img src="problem3_power/results/uc_method_comparison.png" onclick="openModal(this)">
+        <div class="caption">図: UC 手法比較棒グラフ (上位12特徴量)</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AGC 概要 ==================== -->
+  <div id="agc-overview" class="section">
+    <h2 class="section-title" style="color:#10b981">ケース2: AGC30 調整力容量 -- 概要</h2>
+    <div class="card">
+      <h3>問題の説明</h3>
+      <p>365日 x 48コマ = 17,520サンプル / タスク: 回帰 (MW) / R²=0.97, MAE=32MW<br>
+      20特徴量: demand_ramp, solar_ramp, solar_forecast_error, wind variability, inertia等</p>
+      <table>
+        <tr><th>順位</th><th>特徴量 (SHAP)</th><th>平均|SHAP| (MW)</th><th>電力系統の解釈</th></tr>
+        <tr><td>1</td><td><b>solar_ramp</b></td><td>78.3</td><td>太陽光出力変動率 (雲通過) -- 瞬時の変動性</td></tr>
+        <tr><td>2</td><td><b>solar_forecast_error</b></td><td>71.3</td><td>太陽光予測誤差 -- 予測からの乖離量</td></tr>
+        <tr><td>3</td><td><b>demand_ramp</b></td><td>50.0</td><td>需要変化率 -- 朝夕のランプ応答</td></tr>
+        <tr><td>4</td><td><b>wind_ramp</b></td><td>29.0</td><td>風力出力変動率 -- 風況変化</td></tr>
+        <tr><td>5</td><td><b>wind_forecast_error</b></td><td>28.0</td><td>風力予測誤差 -- 予測精度の影響</td></tr>
+      </table>
+    </div>
+    <div class="card">
+      <h3>調整力容量の構成 (SHAPから導出)</h3>
+      <p style="font-family:monospace; white-space:pre; color:#e2e8f0; line-height:1.8;">
+太陽光変動性対応: 58%  (solar_ramp + solar_forecast_error)
+  ├─ 太陽光ランプ:       30%
+  └─ 太陽光予測誤差:     28%
+
+需要変動性:            19%  (demand_ramp)
+
+風力変動性対応:        22%  (wind_ramp + wind_forecast_error)
+  ├─ 風力ランプ:         11%
+  └─ 風力予測誤差:       11%
+
+=> 太陽光の変動性が調整力需要の最大の要因
+=> 太陽光予測精度の向上がコスト削減に最も大きなインパクト
+      </p>
+    </div>
+  </div>
+
+  <!-- ==================== AGC SHAP ==================== -->
+  <div id="agc-shap" class="section">
+    <h2 class="section-title" style="color:#10b981">ケース2: AGC30 -- SHAP分析</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>SHAP Beeswarm</h3>
+        <p>調整力容量の決定要因。solar_rampとsolar_forecast_errorが支配的であり、太陽光の変動性が調整力を大きく左右することが可視化されている。</p>
+        <img src="problem3_power/results/agc_shap_beeswarm.png" onclick="openModal(this)">
+        <div class="caption">図: AGC SHAP Beeswarm プロット</div>
+      </div>
+      <div class="card">
+        <h3>SHAP特徴量重要度 (棒グラフ)</h3>
+        <p>平均絶対SHAP値をMW単位で表示。物理的な意味を持つ定量的な重要度ランキング。</p>
+        <img src="problem3_power/results/agc_shap_bar.png" onclick="openModal(this)">
+        <div class="caption">図: AGC SHAP 特徴量重要度 (MW単位)</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>依存性: solar_ramp</h3>
+        <p>ほぼ線形に増加。500MWを超えるランプは+300MWの調整力を必要とする。太陽光出力の急変が調整力需要を直接的に増加させている。</p>
+        <img src="problem3_power/results/agc_shap_dep_solar_ramp.png" onclick="openModal(this)">
+        <div class="caption">図: solar_ramp のSHAP依存性プロット</div>
+      </div>
+      <div class="card">
+        <h3>依存性: solar_forecast_error</h3>
+        <p>200MW以下の誤差では平坦、200MWを超えると急増。予測誤差が一定水準を超えると調整力需要が急激に増加する非線形な関係。</p>
+        <img src="problem3_power/results/agc_shap_dep_solar_forecast_error.png" onclick="openModal(this)">
+        <div class="caption">図: solar_forecast_error のSHAP依存性プロット</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>依存性: demand_ramp</h3>
+        <p>上下両方向のランプが調整力を増加させる。朝の需要増加と夕方の需要減少の両方で調整力が必要。</p>
+        <img src="problem3_power/results/agc_shap_dep_demand_ramp.png" onclick="openModal(this)">
+        <div class="caption">図: demand_ramp のSHAP依存性プロット</div>
+      </div>
+      <div class="card">
+        <h3>依存性: wind_ramp</h3>
+        <p>風力の変動性も調整力需要に寄与。太陽光ほど支配的ではないが無視できない影響。</p>
+        <img src="problem3_power/results/agc_shap_dep_wind_ramp.png" onclick="openModal(this)">
+        <div class="caption">図: wind_ramp のSHAP依存性プロット</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>ウォーターフォール: 高調整力 (90パーセンタイル以上)</h3>
+        <p>高調整力の時間帯の特徴量ごとの分解。太陽光の急変と大きな予測誤差が主要因。</p>
+        <img src="problem3_power/results/agc_shap_waterfall_high.png" onclick="openModal(this)">
+        <div class="caption">図: 高調整力時間帯のウォーターフォール分解</div>
+      </div>
+      <div class="card">
+        <h3>ウォーターフォール: 低調整力 (10パーセンタイル以下)</h3>
+        <p>低調整力の時間帯の特徴量ごとの分解。再エネ変動が小さく予測精度が高い場合。</p>
+        <img src="problem3_power/results/agc_shap_waterfall_low.png" onclick="openModal(this)">
+        <div class="caption">図: 低調整力時間帯のウォーターフォール分解</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== AGC LIME ==================== -->
+  <div id="agc-lime" class="section">
+    <h2 class="section-title" style="color:#10b981">ケース2: AGC30 -- LIME分析</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>LIME: 高調整力</h3>
+        <p>solar_ramp > 800 の場合 +400MW、solar_forecast_error > 600 の場合 +300MW。LIMEが条件付きルールとして高調整力の要因を説明。</p>
+        <img src="problem3_power/results/agc_lime_high.png" onclick="openModal(this)">
+        <div class="caption">図: 高調整力サンプルのLIME説明</div>
+      </div>
+      <div class="card">
+        <h3>LIME: 低調整力</h3>
+        <p>低い太陽光ランプ、良好な風力予測精度、夜間 = 最小限の調整力。安定した状態の説明。</p>
+        <img src="problem3_power/results/agc_lime_low.png" onclick="openModal(this)">
+        <div class="caption">図: 低調整力サンプルのLIME説明</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>LIME: 大域的特徴量重要度 (200サンプル)</h3>
+      <p>調整力容量に対する集約LIME重み。SHAPと同様に太陽光関連の特徴量が上位を占める。</p>
+      <img src="problem3_power/results/agc_lime_global.png" onclick="openModal(this)">
+      <div class="caption">図: AGC LIME 大域的特徴量重要度</div>
+    </div>
+  </div>
+
+  <!-- ==================== AGC Permutation / PDP ==================== -->
+  <div id="agc-perm-pdp" class="section">
+    <h2 class="section-title" style="color:#10b981">ケース2: AGC30 -- 置換重要度 &amp; PDP/ICE</h2>
+    <div class="grid-2">
+      <div class="card">
+        <h3>置換重要度</h3>
+        <p>上位5はSHAPと一致。solar_forecast_errorとsolar_rampの順位が入れ替わる (相関特徴量の影響)。回帰問題では置換重要度がSHAPと比較的よく一致する。</p>
+        <img src="problem3_power/results/agc_permutation.png" onclick="openModal(this)">
+        <div class="caption">図: AGC 置換重要度</div>
+      </div>
+      <div class="card">
+        <h3>PDP + ICE: 上位4特徴量</h3>
+        <p>特徴量と調整力容量の非線形関係を可視化。solar_rampの準線形な増加とsolar_forecast_errorの閾値効果が確認できる。</p>
+        <img src="problem3_power/results/agc_pdp_top4.png" onclick="openModal(this)">
+        <div class="caption">図: AGC 上位4特徴量の PDP + ICE</div>
+      </div>
+    </div>
+    <div class="card">
+      <h3>2次元 PDP: 太陽光予測誤差 x 風力予測誤差 の相互作用</h3>
+      <p>両方の予測誤差が同時に大きい場合、調整力が<b>超加法的に</b> (相互作用効果として) 増加する。単純な加算では捉えきれない非線形な相互作用が存在することを示す。</p>
+      <img src="problem3_power/results/agc_pdp_2d_solar_wind.png" onclick="openModal(this)">
+      <div class="caption">図: 2次元 PDP -- 太陽光予測誤差 x 風力予測誤差</div>
+    </div>
+  </div>
+
+  <!-- ==================== AGC 手法比較 ==================== -->
+  <div id="agc-comp" class="section">
+    <h2 class="section-title" style="color:#10b981">ケース2: AGC30 -- XAI手法比較</h2>
+    <div class="card">
+      <p>SHAPとLIMEは上位特徴量で一致 (rho=0.49, 中程度)。連続ターゲットの回帰問題ではUCの分類問題と比べて手法間の一致度が高い。これは回帰問題の方が特徴量と出力の関係がより滑らかであり、異なる手法でも類似した傾向を捉えやすいためと考えられる。</p>
+    </div>
+    <div class="grid-2">
+      <div class="card">
+        <h3>手法相関ヒートマップ</h3>
+        <p>手法間のスピアマン順位相関。UCと比較して全体的に相関が高い。</p>
+        <img src="problem3_power/results/agc_method_correlation.png" onclick="openModal(this)">
+        <div class="caption">図: AGC 手法間相関ヒートマップ</div>
+      </div>
+      <div class="card">
+        <h3>手法比較 (上位12)</h3>
+        <p>各手法の正規化重要度を並列比較。太陽光関連特徴量の一貫した高ランキングが確認できる。</p>
+        <img src="problem3_power/results/agc_method_comparison.png" onclick="openModal(this)">
+        <div class="caption">図: AGC 手法比較棒グラフ (上位12特徴量)</div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 画像拡大モーダル -->
+<div class="modal" id="modal" onclick="closeModal()">
+  <img id="modal-img" src="">
+</div>
+
+<script>
+function showSection(id, btn) {
+  document.querySelectorAll('.section').forEach(function(s) { s.classList.remove('active'); });
+  document.querySelectorAll('.nav button').forEach(function(b) { b.classList.remove('active'); });
+  document.getElementById(id).classList.add('active');
+  if (btn) {
+    btn.classList.add('active');
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+function openModal(img) {
+  document.getElementById('modal-img').src = img.src;
+  document.getElementById('modal').classList.add('show');
+}
+function closeModal() {
+  document.getElementById('modal').classList.remove('show');
+}
+document.addEventListener('keydown', function(e) { if (e.key === 'Escape') closeModal(); });
+</script>
+
+</body>
+</html>

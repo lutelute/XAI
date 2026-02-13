@@ -1,0 +1,9 @@
+__pycache__/
+*.pyc
+*.pkl
+*.pth
+.DS_Store
+node_modules/
+venv/
+.env
+**/results/mnist_data/

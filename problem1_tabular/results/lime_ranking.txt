@@ -1,0 +1,30 @@
+1	worst area	0.078429
+2	worst concave points	0.068311
+3	worst radius	0.059347
+4	worst perimeter	0.050464
+5	worst texture	0.031886
+6	mean concave points	0.030643
+7	area error	0.028717
+8	mean perimeter	0.026998
+9	worst concavity	0.025383
+10	mean radius	0.024872
+11	mean concavity	0.021862
+12	mean area	0.020309
+13	radius error	0.019248
+14	worst smoothness	0.017780
+15	mean texture	0.017579
+16	perimeter error	0.017264
+17	worst symmetry	0.013390
+18	compactness error	0.012641
+19	symmetry error	0.012049
+20	worst compactness	0.011583
+21	mean compactness	0.011282
+22	concave points error	0.010939
+23	mean fractal dimension	0.010923
+24	mean smoothness	0.010701
+25	texture error	0.010640
+26	fractal dimension error	0.010576
+27	worst fractal dimension	0.010323
+28	concavity error	0.010257
+29	mean symmetry	0.009503
+30	smoothness error	0.008588
